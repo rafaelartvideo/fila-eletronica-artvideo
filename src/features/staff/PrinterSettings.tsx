@@ -14,12 +14,12 @@ function inPrinterOperatingHours(): boolean {
 }
 
 function agentOnline(lastSeenAt: string | null): boolean {
-  return Boolean(lastSeenAt && Date.now() - new Date(lastSeenAt).getTime() < 45_000);
+  return Boolean(lastSeenAt && Date.now() - new Date(lastSeenAt).getTime() < 7 * 60_000);
 }
 
 function agentStatus(lastSeenAt: string | null): string {
-  if (!inPrinterOperatingHours()) return 'Fora do horário · retoma às 07:00';
-  if (agentOnline(lastSeenAt)) return 'Conectado';
+  if (!inPrinterOperatingHours() && !agentOnline(lastSeenAt)) return 'Fora do horário ou offline';
+  if (agentOnline(lastSeenAt)) return 'Conectado recentemente';
   return lastSeenAt ? 'Offline' : 'Ainda não conectado';
 }
 
@@ -41,8 +41,9 @@ export function PrinterSettings() {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 15_000);
-    return () => window.clearInterval(timer);
+    const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   async function generate(event: FormEvent<HTMLFormElement>) {
@@ -88,7 +89,7 @@ export function PrinterSettings() {
     <SectionHeader
       eyebrow="IMPRESSÃO DIRETA"
       title="Agente da impressora"
-      description="Conecte a Elgin i9 ao PC da recepção para imprimir senhas diretamente, sem abrir a janela do navegador."
+      description="Conecte a Elgin i9 ao servidor de impressão da empresa ou mantenha o agente legado até a migração."
       actions={<>
         <a className="ui-button ui-button--secondary ui-button--md" href="/print-agent/union-fila-print-agent.zip" download><Download size={15} /> <span className="ui-button__label">Baixar agente atualizado</span></a>
         <Button variant="secondary" onClick={() => void refresh()} startIcon={<RefreshCw size={15} />}>Atualizar</Button>
@@ -96,7 +97,7 @@ export function PrinterSettings() {
     />
 
     <Notice tone="info" className="printer-update-notice">
-      <span><strong>Para aplicar mudanças de impressão no PC:</strong> baixe o agente atualizado, extraia por cima da pasta atual sem apagar o <code>config.json</code> e execute <code>setup.ps1</code>. Depois disso, o setup passa a buscar automaticamente a versão mais recente do agente.</span>
+      <span><strong>Agente universal:</strong> a configuração existente pode ser migrada para o Union Print Agent do CRM. Desative o agente legado antes de iniciar o universal. <strong>Para atualizar o agente legado:</strong> baixe o agente atualizado, extraia por cima da pasta atual sem apagar o <code>config.json</code> e execute <code>setup.ps1</code>. Depois disso, o setup passa a buscar automaticamente a versão mais recente do agente.</span>
     </Notice>
 
     {error && <Notice tone="danger">{error}</Notice>}
