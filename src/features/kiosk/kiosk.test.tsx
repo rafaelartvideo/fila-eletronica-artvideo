@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { listTicketTypes, issueTicket, subscribeToQueueChanges, requestTicketPrint, getPrintJobStatus } = vi.hoisted(() => ({
-  listTicketTypes: vi.fn(), issueTicket: vi.fn(), subscribeToQueueChanges: vi.fn(), requestTicketPrint: vi.fn(), getPrintJobStatus: vi.fn(),
+const { listTicketTypes, issueTicket, subscribeToQueueChanges, requestTicketPrint, getPrintJobStatus, notifyTicketWhatsApp } = vi.hoisted(() => ({
+  listTicketTypes: vi.fn(), issueTicket: vi.fn(), subscribeToQueueChanges: vi.fn(), requestTicketPrint: vi.fn(), getPrintJobStatus: vi.fn(), notifyTicketWhatsApp: vi.fn(),
 }));
-vi.mock('../../lib/supabase/queue-api', () => ({ listTicketTypes, issueTicket, subscribeToQueueChanges, requestTicketPrint, getPrintJobStatus }));
+vi.mock('../../lib/supabase/queue-api', () => ({ listTicketTypes, issueTicket, subscribeToQueueChanges, requestTicketPrint, getPrintJobStatus, notifyTicketWhatsApp }));
 import { KioskPage } from './KioskPage';
 
 const types = [
@@ -22,6 +22,8 @@ describe('customer kiosk', () => {
     listTicketTypes.mockReset().mockResolvedValue(types);
     issueTicket.mockReset().mockResolvedValue({ id: 'ticket-8', ticketNumber: 'C008', sequenceNumber: 8, serviceTypeName: 'Conserto', createdAt: '2026-09-29T14:00:00-03:00', osAccessCode: '4821', trackingToken: '11111111-1111-4111-8111-111111111111' });
     subscribeToQueueChanges.mockReset().mockReturnValue({ unsubscribe: vi.fn() });
+    // Sem integração ativa com o CRM, o envio manual continua disponível.
+    notifyTicketWhatsApp.mockReset().mockResolvedValue({ delivered: false, reason: 'channel_unavailable', duplicate: false });
     requestTicketPrint.mockReset().mockResolvedValue({ id: 'print-1', status: 'pending' });
     getPrintJobStatus.mockReset().mockResolvedValue({ id: 'print-1', status: 'printed', errorMessage: null, completedAt: '2026-09-29T14:00:01-03:00' });
   });
@@ -46,6 +48,29 @@ describe('customer kiosk', () => {
     fireEvent.change(screen.getByLabelText(/WhatsApp/i), { target: { value: '(11) 91234-5678' } });
     fireEvent.click(screen.getByRole('button', { name: /Gerar senha/i }));
     expect(await screen.findByRole('link', { name: /Enviar pelo WhatsApp/i })).toHaveAttribute('href', expect.stringContaining('wa.me/5511912345678'));
+    // O envio manual leva o mesmo link individual do QR Code do comprovante.
+    const href = (screen.getByRole('link', { name: /Enviar pelo WhatsApp/i }) as HTMLAnchorElement).href;
+    expect(decodeURIComponent(href)).toContain(`${window.location.origin}/acompanhar/11111111-1111-4111-8111-111111111111`);
+  });
+
+  it('sends the ticket automatically through the CRM WhatsApp once and hides the manual button when delivered', async () => {
+    notifyTicketWhatsApp.mockResolvedValue({ delivered: true, reason: null, duplicate: false });
+    openKiosk();
+    fireEvent.click(await screen.findByRole('button', { name: /Conserto/i }));
+    fireEvent.change(screen.getByLabelText(/WhatsApp/i), { target: { value: '(11) 91234-5678' } });
+    fireEvent.click(screen.getByRole('button', { name: /Gerar senha/i }));
+    expect(await screen.findByText(/Senha enviada pelo WhatsApp da loja/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Enviar pelo WhatsApp/i })).not.toBeInTheDocument();
+    expect(notifyTicketWhatsApp).toHaveBeenCalledTimes(1);
+    expect(notifyTicketWhatsApp).toHaveBeenCalledWith({ ticketId: 'ticket-8', phone: '(11) 91234-5678' });
+  });
+
+  it('does not notify when no phone was typed', async () => {
+    openKiosk();
+    fireEvent.click(await screen.findByRole('button', { name: /Conserto/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar senha/i }));
+    expect(await screen.findByText('C008')).toBeInTheDocument();
+    expect(notifyTicketWhatsApp).not.toHaveBeenCalled();
   });
 
   it('shows an error and lets the customer retry', async () => {

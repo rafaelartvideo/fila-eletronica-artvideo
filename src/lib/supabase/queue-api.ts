@@ -762,3 +762,24 @@ export async function saveQueueUser(input: {
   });
   if (result.error) throw await edgeFunctionError(result.error, 'Não foi possível salvar o usuário.');
 }
+
+export type TicketWhatsAppDelivery = { delivered: boolean; reason: string | null; duplicate: boolean };
+
+/**
+ * Pede ao Union World CRM que envie a senha pelo WhatsApp do módulo Atendimentos. O número viaja apenas
+ * nesta chamada (nunca é gravado aqui). Sem integração ativa, a resposta é `delivered: false` e a tela
+ * continua oferecendo o envio manual.
+ */
+export async function notifyTicketWhatsApp(input: { ticketId: string; phone: string }): Promise<TicketWhatsAppDelivery> {
+  await ensureActiveSession();
+  const result = await requireSupabase().functions.invoke('ticket-whatsapp-notify', {
+    body: { ticket_id: input.ticketId, phone: input.phone },
+  });
+  if (result.error) throw await edgeFunctionError(result.error, 'Não foi possível enviar a senha pelo WhatsApp.');
+  const data = (result.data ?? {}) as { success?: boolean; delivered?: boolean; reason?: unknown; duplicate?: boolean };
+  return {
+    delivered: data.success === true && data.delivered === true,
+    reason: typeof data.reason === 'string' ? data.reason : null,
+    duplicate: data.duplicate === true,
+  };
+}

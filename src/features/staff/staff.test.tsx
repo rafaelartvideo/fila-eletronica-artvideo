@@ -2,12 +2,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { listTicketTypes, listQueueTickets, callNextTicket, completeTicket, issueTicket, transitionTicket, repeatTicketCall, subscribeToQueueChanges, listPrintAgents, createPrintAgent, authState } = vi.hoisted(() => ({
+const { listTicketTypes, listQueueTickets, callNextTicket, completeTicket, issueTicket, transitionTicket, repeatTicketCall, subscribeToQueueChanges, listPrintAgents, createPrintAgent, notifyTicketWhatsApp, authState } = vi.hoisted(() => ({
   listTicketTypes: vi.fn(), listQueueTickets: vi.fn(), callNextTicket: vi.fn(), completeTicket: vi.fn(), issueTicket: vi.fn(), transitionTicket: vi.fn(), repeatTicketCall: vi.fn(), subscribeToQueueChanges: vi.fn(),
-  listPrintAgents: vi.fn(), createPrintAgent: vi.fn(),
+  listPrintAgents: vi.fn(), createPrintAgent: vi.fn(), notifyTicketWhatsApp: vi.fn().mockResolvedValue({ delivered: false, reason: 'channel_unavailable', duplicate: false }),
   authState: { session: null as unknown, isAdmin: false, loading: false, userName: 'Admin', roleName: 'Administrador', hasPermission: vi.fn() },
 }));
-vi.mock('../../lib/supabase/queue-api', () => ({ listTicketTypes, listQueueTickets, callNextTicket, completeTicket, issueTicket, transitionTicket, repeatTicketCall, subscribeToQueueChanges, listPrintAgents, createPrintAgent }));
+vi.mock('../../lib/supabase/queue-api', () => ({ listTicketTypes, listQueueTickets, callNextTicket, completeTicket, issueTicket, transitionTicket, repeatTicketCall, subscribeToQueueChanges, listPrintAgents, createPrintAgent, notifyTicketWhatsApp }));
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ ...authState, signOut: vi.fn() }) }));
 
 import { RequireAdmin } from '../auth/RequireAdmin';

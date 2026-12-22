@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Check, MessageCircle, Printer, RotateCcw, TicketCheck } from 'lucide-react';
+import { Check, Printer, RotateCcw, TicketCheck } from 'lucide-react';
 import { Button, Notice } from '../../components/ui';
 import type { QueueTicket } from '../../domain/queue';
-import { ticketWhatsAppUrl } from '../../domain/whatsapp';
 import { getPrintJobStatus, requestTicketPrint } from '../../lib/supabase/queue-api';
 import { TicketTrackingQr } from '../tracking/TicketTrackingQr';
+import { TicketWhatsAppDelivery } from '../tracking/TicketWhatsAppDelivery';
 
 export function TicketConfirmation({ ticket, phone = '', onNewTicket }: { ticket: QueueTicket; phone?: string; onNewTicket: () => void }) {
-  const whatsappUrl = phone ? ticketWhatsAppUrl(phone, ticket) : null;
   const [printState, setPrintState] = useState<'idle' | 'sending' | 'waiting' | 'printed' | 'error'>('idle');
   const [printMessage, setPrintMessage] = useState('');
 
@@ -54,8 +53,7 @@ export function TicketConfirmation({ ticket, phone = '', onNewTicket }: { ticket
     </article>
     {ticket.trackingToken && <TicketTrackingQr token={ticket.trackingToken} />}
     <div className="kiosk-controls no-print" data-testid="kiosk-controls">
-      {whatsappUrl && <a className="ui-button ui-button--success ui-button--md whatsapp-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> <span className="ui-button__label">Enviar pelo WhatsApp</span></a>}
-      {phone && !whatsappUrl && <Notice tone="warning" className="phone-error">Número inválido. Use DDD + número brasileiro para enviar pelo WhatsApp.</Notice>}
+      <TicketWhatsAppDelivery ticket={ticket} phone={phone} />
       <Button
         variant="primary"
         onClick={() => void printDirect()}
