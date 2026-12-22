@@ -9,7 +9,6 @@ vi.mock('../../lib/supabase/queue-api', () => ({ listDisplayCalls, listDisplayMe
 
 import { useDisplayCalls } from './useDisplayCalls';
 import { DisplayPage } from './DisplayPage';
-import { CallAnnouncement } from './CallAnnouncement';
 
 const call = { id: 'call-1', ticketNumber: 'C008', serviceTypeName: 'Conserto', counterLabel: 'Balcão 2', calledAt: '2026-01-01T12:00:00Z' };
 
@@ -83,14 +82,28 @@ describe('public display', () => {
     expect(await screen.findByTitle('Vídeo 2')).toBeInTheDocument();
   });
 
-  it('requires a user gesture to enable spoken calls', () => {
+  it('speaks a live call automatically while video stays muted', async () => {
     const speak = vi.fn();
-    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak, cancel: vi.fn() } });
-    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(public text: string) {} } });
-    render(<CallAnnouncement call={call} />);
-    expect(speak).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /ativar voz/i }));
-    expect(speak).toHaveBeenCalledOnce();
-    expect(speak.mock.calls[0][0].text).toContain('C008');
+    vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() });
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    localStorage.removeItem('fila-display-call-voice');
+    listDisplayMedia.mockResolvedValue([{ id: 'video', title: 'Vídeo', url: 'https://cdn.example/a.mp4', sortOrder: 0, isActive: true }]);
+    const view = render(<DisplayPage />);
+    try {
+      expect(await screen.findByText('C008')).toBeInTheDocument();
+      expect(speak).not.toHaveBeenCalled(); // The initial call is historical.
+      const next = { ...call, id: 'call-new', ticketNumber: 'C009', calledAt: new Date().toISOString() };
+      listDisplayCalls.mockResolvedValue([next, call]);
+      await act(async () => { subscriptionState.onChange?.(); });
+      await waitFor(() => expect(speak).toHaveBeenCalledOnce());
+      expect(speak.mock.calls[0][0].text).toContain('C009');
+      expect((await screen.findByTitle('Vídeo') as HTMLVideoElement).muted).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Desativar voz' }));
+      expect((screen.getByTitle('Vídeo') as HTMLVideoElement).muted).toBe(true);
+    } finally {
+      view.unmount();
+      vi.unstubAllGlobals();
+      localStorage.removeItem('fila-display-call-voice');
+    }
   });
 });
