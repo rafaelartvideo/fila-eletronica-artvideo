@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarDays, Clapperboard, History, LogOut, Megaphone, MessageCircle, Moon, Printer, Settings2, ShieldCheck, Sun, TicketCheck, TicketPlus, Users, Wrench, X } from 'lucide-react';
+import { Activity, CalendarDays, Clapperboard, History, LogOut, Megaphone, Moon, Printer, Settings2, ShieldCheck, Sun, TicketCheck, TicketPlus, Users, Wrench, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button, Notice, Surface, TabButton, Tabs, TextField } from '../../components/ui';
 import { ModalPortal } from '../../components/ModalPortal';
 import type { QueueTicket, TicketStatus, TicketType } from '../../domain/queue';
-import { ticketWhatsAppUrl } from '../../domain/whatsapp';
 import { callNextTicket, callTicketById, completeTicket, issueTicket, listQueueTickets, listTicketTypes, repeatTicketCall, subscribeToQueueChanges, transitionTicket } from '../../lib/supabase/queue-api';
 import { useAuth } from '../auth/AuthProvider';
 import { QueueColumn } from './QueueColumn';
 import { CurrentServicePanel } from './CurrentServicePanel';
 import { TicketTrackingQr } from '../tracking/TicketTrackingQr';
+import { TicketWhatsAppDelivery } from '../tracking/TicketWhatsAppDelivery';
 import { ServiceTypeSettings } from './ServiceTypeSettings';
 import { MediaSettings } from './MediaSettings';
 import { PrinterSettings } from './PrinterSettings';
@@ -366,12 +366,9 @@ export function StaffPage() {
             </div>}
             {issuedTicket.trackingToken && <TicketTrackingQr token={issuedTicket.trackingToken} compact />}
             <p>Entregue ou informe a senha e o código da OS ao cliente.</p>
-            {issuePhone && !ticketWhatsAppUrl(issuePhone, issuedTicket) && <Notice tone="warning">Número inválido. Use DDD + número brasileiro.</Notice>}
           </div>
           <div className="issue-dialog-actions">
-            {issuePhone && ticketWhatsAppUrl(issuePhone, issuedTicket)
-              ? <a className="ui-button ui-button--success ui-button--md whatsapp-button" href={ticketWhatsAppUrl(issuePhone, issuedTicket)!} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> <span className="ui-button__label">Enviar pelo WhatsApp</span></a>
-              : null}
+            <TicketWhatsAppDelivery ticket={issuedTicket} phone={issuePhone} />
             <Button variant="secondary" onClick={closeIssue}>Fechar</Button>
           </div>
         </> : <>

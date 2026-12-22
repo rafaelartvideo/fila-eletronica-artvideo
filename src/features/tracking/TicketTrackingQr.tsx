@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { ExternalLink, Maximize2, QrCode, X } from 'lucide-react';
 import { Button, Surface } from '../../components/ui';
 import { createQrMatrix } from '../../lib/qr';
+import { trackingUrl } from './tracking-url';
 
-export function trackingUrl(token: string) {
-  return `${window.location.origin}/acompanhar/${token}`;
-}
+export { trackingUrl };
 
 function QrVisual({ matrix, size, path, large = false }: { matrix: boolean[][] | null; size: number; path: string; large?: boolean }) {
   return <div className={`tracking-qr-visual ${large ? 'large' : ''}`} aria-label="QR Code para acompanhar a fila">
