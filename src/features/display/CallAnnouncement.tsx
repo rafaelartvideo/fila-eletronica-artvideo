@@ -96,10 +96,6 @@ export function CallAnnouncement({ call }: { call: DisplayCall | null }) {
   }, [stop]);
 
   function toggleVoice() {
-    if (voiceEnabled && voiceNeedsRetry) {
-      if (call) announce(call);
-      return;
-    }
     const enabled = !voiceEnabled;
     setVoiceEnabled(enabled);
     setVoiceNeedsRetry(false);
@@ -108,13 +104,16 @@ export function CallAnnouncement({ call }: { call: DisplayCall | null }) {
     else if (call) announce(call);
   }
 
-  const voiceLabel = !voiceAvailable ? 'Voz indisponível' : !voiceEnabled ? 'Ativar voz' : voiceNeedsRetry ? 'Liberar voz' : 'Desativar voz';
+  const voiceLabel = !voiceAvailable ? 'Voz indisponível' : voiceEnabled ? 'Desativar voz' : 'Ativar voz';
 
   return <section className="display-callout" aria-live="polite" aria-atomic="true">
     <div className="display-callout-head"><span><Bell size={16} /> SENHA CHAMADA</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      {voiceEnabled && voiceAvailable && voiceNeedsRetry && call && <Button className="voice-toggle" variant="ghost" size="sm" onClick={() => announce(call)}>Liberar voz</Button>}
       <Button className="voice-toggle" variant="ghost" size="sm" disabled={!voiceAvailable} onClick={toggleVoice} aria-label={voiceLabel} startIcon={voiceEnabled && voiceAvailable && !voiceNeedsRetry ? <Volume2 size={16} /> : <VolumeX size={16} />}>
-        {voiceEnabled && voiceAvailable && !voiceNeedsRetry ? 'Voz ativada' : voiceLabel}
+        {voiceEnabled && voiceAvailable ? (voiceNeedsRetry ? 'Voz bloqueada' : 'Voz ativada') : voiceLabel}
       </Button>
+      </div>
     </div>
     {call ? <div key={callKey(call)} className="display-current-call display-current-call-animated"><strong>{call.ticketNumber}</strong><div><span>{call.serviceTypeName}</span><small>{call.counterLabel || 'Dirija-se ao balcão'}</small></div></div> : <div className="display-no-call"><span className="display-pulse" />Aguardando a próxima chamada</div>}
   </section>;
